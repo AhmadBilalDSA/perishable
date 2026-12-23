@@ -5,13 +5,17 @@ import fs from 'fs';
 import path from 'path';
 import { Command } from 'commander';
 
+const packageJson = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')
+) as { version: string };
+
 // Initialize commander
 const program = new Command();
 
 program
   .name('perishable-proxy')
   .description('CLI to run the Perishable proxy server')
-  .version('1.0.0')
+  .version(packageJson.version)
   .option('-c, --config <path>', 'Path to configuration file')
   .option('-p, --port <number>', 'Port to run the server on')
   .option('--openai-api-key <key>', 'OpenAI API key')

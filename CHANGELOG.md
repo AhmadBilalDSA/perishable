@@ -16,4 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Documentation site under `documentation/`.
 - MIT `LICENSE` file (the README already stated MIT).
 
+### Fixed
+
+- `perishable-proxy --version` reports the real package version instead of a hard-coded `1.0.0` (#11).
+
 [Unreleased]: https://github.com/Skelf-Research/perishable/commits/main
