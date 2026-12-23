@@ -16,4 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Documentation site under `documentation/`.
 - MIT `LICENSE` file (the README already stated MIT).
 
+### Fixed
+
+- Creating a client during server-side rendering or in Node no longer throws "document is not defined" (#18).
+
 [Unreleased]: https://github.com/Skelf-Research/perishable/commits/main
