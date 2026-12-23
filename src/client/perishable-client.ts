@@ -137,12 +137,15 @@ export class PerishableClient {
 
       const data = await response.json();
       const { token, sessionId } = data;
+      const expiresAt = typeof data.expiresAt === 'number'
+        ? data.expiresAt
+        : Date.now() + (30 * 60 * 1000); // fall back to 30 minutes from now
       
       // Store session data
       this.sessionData = {
         token,
         sessionId,
-        expiresAt: Date.now() + (30 * 60 * 1000), // 30 minutes from now
+        expiresAt,
         fingerprint,
       };
       
