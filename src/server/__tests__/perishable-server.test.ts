@@ -69,4 +69,64 @@ describe('PerishableServer', () => {
     
     expect(server).toBeDefined();
   });
+
+  it('starts on an ephemeral port, serves /health, and stops cleanly', async () => {
+    const server = new PerishableServer({ openaiApiKey: 'test-key', port: 0 });
+    const httpServer = await server.start();
+    const address = httpServer.address();
+    if (!address || typeof address === 'string') throw new Error('expected a TCP address');
+
+    const response = await fetch(`http://127.0.0.1:${address.port}/health`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: 'ok' });
+
+    await server.stop();
+    expect(httpServer.listening).toBe(false);
+  });
+
+  it('forwards /openai requests to the upstream without duplicating the prefix', async () => {
+    const server = new PerishableServer({ openaiApiKey: 'test-key', port: 0 });
+    const httpServer = await server.start();
+    try {
+      const address = httpServer.address();
+      if (!address || typeof address === 'string') throw new Error('expected a TCP address');
+      const base = `http://127.0.0.1:${address.port}`;
+
+      const sessionResponse = await fetch(`${base}/session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fingerprint: 'a'.repeat(60) }),
+      });
+      expect(sessionResponse.status).toBe(200);
+      const { token } = (await sessionResponse.json()) as { token: string };
+
+      const realFetch = globalThis.fetch;
+      const upstreamUrls: string[] = [];
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        if (url.startsWith('https://api.openai.com')) {
+          upstreamUrls.push(url);
+          return new Response(JSON.stringify({ id: 'chatcmpl-test' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return realFetch(input, init);
+      });
+
+      try {
+        const response = await fetch(`${base}/openai/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ model: 'gpt-4o-mini', messages: [] }),
+        });
+        expect(response.status).toBe(200);
+        expect(upstreamUrls).toEqual(['https://api.openai.com/v1/chat/completions']);
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    } finally {
+      await server.stop();
+    }
+  });
 });
