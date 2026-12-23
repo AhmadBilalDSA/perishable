@@ -16,4 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Documentation site under `documentation/`.
 - MIT `LICENSE` file (the README already stated MIT).
 
+### Fixed
+
+- `listModels()` and `getModel()` no longer fail with "Request with GET/HEAD method cannot have body" (#14).
+
 [Unreleased]: https://github.com/Skelf-Research/perishable/commits/main
