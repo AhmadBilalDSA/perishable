@@ -33,4 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The client honours the `expiresAt` returned by `POST /session` instead of assuming a 30-minute session (#15).
 
+### Fixed
+
+- `perishable-proxy --version` reports the real package version instead of a hard-coded `1.0.0` (#11).
+
 [Unreleased]: https://github.com/Skelf-Research/perishable/commits/main
