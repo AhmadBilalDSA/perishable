@@ -21,4 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The server starts on Express 5: the `/openai` routes no longer use an unnamed `*` wildcard (#9).
 
+### Fixed
+
+- Creating a client during server-side rendering or in Node no longer throws "document is not defined" (#18).
+
 [Unreleased]: https://github.com/Skelf-Research/perishable/commits/main

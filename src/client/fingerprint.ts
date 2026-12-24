@@ -12,6 +12,9 @@ export class Fingerprinter {
    * Initialize entropy collection
    */
   public static initEntropyCollection(): void {
+    // Entropy collection only applies in a browser
+    if (typeof document === 'undefined') return;
+
     // Only initialize once
     if (this.entropyCollected) return;
     
