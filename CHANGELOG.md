@@ -15,5 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `perishable-proxy` CLI, config file support, server SDK and browser client with TypeScript types.
 - Documentation site under `documentation/`.
 - MIT `LICENSE` file (the README already stated MIT).
+- `PerishableServer.start()` returns the HTTP server and a new `stop()` shuts it down cleanly (#20).
+
+### Fixed
+
+- The server starts on Express 5: the `/openai` routes no longer use an unnamed `*` wildcard (#9).
 
 [Unreleased]: https://github.com/Skelf-Research/perishable/commits/main

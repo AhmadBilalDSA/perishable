@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import type { Server } from 'http';
 import { OpenAI } from 'openai';
 import { RateLimiterMemory } from 'rate-limiter-flexible';
 import jwt from 'jsonwebtoken';
@@ -78,10 +79,12 @@ export class PerishableServer {
   private minEntropyThreshold: number;
   private allowedOrigins: string[];
   private jwtSecret: string;
+  private cleanupInterval: NodeJS.Timeout | undefined;
+  private httpServer: Server | undefined;
 
   constructor(options: PerishableServerOptions) {
     this.app = express();
-    this.port = options.port || 3000;
+    this.port = options.port ?? 3000;
     this.openai = new OpenAI({ 
       apiKey: options.openaiApiKey,
       baseURL: options.openaiBaseUrl || 'https://api.openai.com/v1'
@@ -178,7 +181,7 @@ export class PerishableServer {
     });
     
     // Session validation middleware using JWT
-    this.app.use('/openai/*', (req: Request, res: Response, next) => {
+    this.app.use('/openai', (req: Request, res: Response, next) => {
       const authHeader = req.header('Authorization');
       const signatureHeader = req.header('X-Request-Signature');
       
@@ -338,10 +341,10 @@ export class PerishableServer {
     });
     
     // Proxy endpoint for OpenAI API calls
-    this.app.use('/openai/*', async (req: Request, res: Response) => {
+    this.app.use('/openai', async (req: Request, res: Response) => {
       try {
-        // Extract the OpenAI API endpoint from the request
-        const openaiEndpoint = req.url.replace('/openai', '');
+        // Express strips the mount path, so req.url is already the upstream endpoint
+        const openaiEndpoint = req.url.replace(/^\/openai(?=\/|$)/, '');
         const session = (req as any).session;
         
         // Use the configured base URL or default to OpenAI
@@ -393,7 +396,7 @@ export class PerishableServer {
 
   private setupSessionCleanup(): void {
     // Clean up expired sessions every 5 minutes
-    setInterval(() => {
+    this.cleanupInterval = setInterval(() => {
       const now = Date.now();
       for (const [sessionId, session] of this.sessions.entries()) {
         if (now - session.lastAccessed > this.sessionTimeout) {
@@ -401,6 +404,7 @@ export class PerishableServer {
         }
       }
     }, 5 * 60 * 1000);
+    this.cleanupInterval.unref();
   }
 
   /**
@@ -437,14 +441,32 @@ export class PerishableServer {
     return hash.toString(36);
   }
 
-  public start(): void {
-    this.app.listen(this.port, () => {
-      console.log(`Perishable proxy server running on port ${this.port}`);
-      console.log(`Rate limiting: ${this.rateLimiter.points} requests per ${this.rateLimiter.duration} seconds`);
-      console.log(`Fingerprint validation: ${this.enableFingerprintValidation ? 'enabled' : 'disabled'}`);
-      console.log(`Max sessions per fingerprint: ${this.maxSessionsPerFingerprint}`);
-      console.log(`Entropy validation: ${this.enableEntropyValidation ? 'enabled' : 'disabled'}`);
-      console.log(`JWT secret: ${this.jwtSecret.substring(0, 10)}...`); // Show only first 10 chars
+  public start(): Promise<Server> {
+    return new Promise((resolve, reject) => {
+      const server = this.app.listen(this.port, () => {
+        console.log(`Perishable proxy server running on port ${this.port}`);
+        console.log(`Rate limiting: ${this.rateLimiter.points} requests per ${this.rateLimiter.duration} seconds`);
+        console.log(`Fingerprint validation: ${this.enableFingerprintValidation ? 'enabled' : 'disabled'}`);
+        console.log(`Max sessions per fingerprint: ${this.maxSessionsPerFingerprint}`);
+        console.log(`Entropy validation: ${this.enableEntropyValidation ? 'enabled' : 'disabled'}`);
+        console.log(`JWT secret: ${this.jwtSecret.substring(0, 10)}...`); // Show only first 10 chars
+        resolve(server);
+      });
+      server.on('error', reject);
+      this.httpServer = server;
+    });
+  }
+
+  public async stop(): Promise<void> {
+    if (this.cleanupInterval) {
+      clearInterval(this.cleanupInterval);
+      this.cleanupInterval = undefined;
+    }
+    const server = this.httpServer;
+    this.httpServer = undefined;
+    if (!server || !server.listening) return;
+    await new Promise<void>((resolve, reject) => {
+      server.close((err) => (err ? reject(err) : resolve()));
     });
   }
 }
