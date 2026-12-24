@@ -29,4 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `listModels()` and `getModel()` no longer fail with "Request with GET/HEAD method cannot have body" (#14).
 
+### Fixed
+
+- The client honours the `expiresAt` returned by `POST /session` instead of assuming a 30-minute session (#15).
+
 [Unreleased]: https://github.com/Skelf-Research/perishable/commits/main
