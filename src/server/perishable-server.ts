@@ -209,7 +209,7 @@ export class PerishableServer {
         
         // Validate fingerprint if enabled
         if (this.enableFingerprintValidation) {
-          const { fingerprint } = req.body || {};
+          const fingerprint = req.body?.fingerprint || req.header('X-Fingerprint');
           if (fingerprint && decoded.fingerprint !== fingerprint) {
             return res.status(401).json({ 
               error: 'Fingerprint mismatch',
@@ -220,7 +220,7 @@ export class PerishableServer {
         
         // Validate entropy if enabled
         if (this.enableEntropyValidation) {
-          const { fingerprint } = req.body || {};
+          const fingerprint = req.body?.fingerprint || req.header('X-Fingerprint');
           if (fingerprint && !this.hasSufficientEntropy(fingerprint)) {
             return res.status(401).json({ 
               error: 'Insufficient entropy',

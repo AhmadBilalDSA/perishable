@@ -25,4 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Creating a client during server-side rendering or in Node no longer throws "document is not defined" (#18).
 
+### Fixed
+
+- `listModels()` and `getModel()` no longer fail with "Request with GET/HEAD method cannot have body" (#14).
+
 [Unreleased]: https://github.com/Skelf-Research/perishable/commits/main

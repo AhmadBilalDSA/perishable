@@ -224,36 +224,44 @@ export class PerishableClient {
     
     // Generate fingerprint for this request
     const fingerprint = await this.getClientFingerprint();
-    
+    const method = (options.method || 'GET').toUpperCase();
+    const body = options.body ? JSON.parse(options.body.toString()) : {};
+
     // Prepare headers
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${token}`,
+      'X-Fingerprint': fingerprint,
       ...options.headers as Record<string, string>,
     };
     
     // Add request signature if enabled
     if (this.enableRequestSigning) {
       const signature = this.generateRequestSignature(
-        options.method || 'GET',
+        method,
         endpoint,
-        options.body ? JSON.parse(options.body.toString()) : {}
+        body
       );
       
       headers['X-Request-Signature'] = signature;
       headers['X-Timestamp'] = Date.now().toString();
     }
-    
-    // Add fingerprint to body
-    const body = options.body ? JSON.parse(options.body.toString()) : {};
-    body.fingerprint = fingerprint;
+
+    // GET and HEAD requests must not have a body
+    const requestOptions: RequestInit = {
+      ...options,
+      method,
+      headers,
+    };
+    if (method !== 'GET' && method !== 'HEAD') {
+      body.fingerprint = fingerprint;
+      requestOptions.body = JSON.stringify(body);
+    } else {
+      delete requestOptions.body;
+    }
     
     // Make request to proxy server with retry logic
-    return await this.fetchWithRetry(`${this.proxyUrl}${endpoint}`, {
-      ...options,
-      headers,
-      body: JSON.stringify(body),
-    });
+    return await this.fetchWithRetry(`${this.proxyUrl}${endpoint}`, requestOptions);
   }
 
   /**
@@ -276,6 +284,13 @@ export class PerishableClient {
     }
   }
 
+  private shouldRetry(error: any): boolean {
+    if (error instanceof TypeError) {
+      return /fetch|network|load failed/i.test(error.message || '');
+    }
+    return true;
+  }
+
   /**
    * Fetch with retry logic
    */
@@ -287,6 +302,11 @@ export class PerishableClient {
         return await this.fetchWithTimeout(url, options);
       } catch (error: any) {
         lastError = error;
+
+        // Only retry network failures and timeouts, not errors raised before sending
+        if (!this.shouldRetry(error)) {
+          throw error;
+        }
         
         // If this is the last attempt, throw the error
         if (i === this.maxRetries) {
