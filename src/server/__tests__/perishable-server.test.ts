@@ -102,8 +102,11 @@ describe('PerishableServer', () => {
       const second = await fetch(url);
       expect(second.status).toBe(429);
       const retryAfter = second.headers.get('retry-after');
-      expect(retryAfter).not.toBeNull();
-      expect(Number(retryAfter)).toBeGreaterThan(0);
+      expect(retryAfter).toMatch(/^[0-9]+$/);
+      const seconds = Number(retryAfter);
+      expect(Number.isInteger(seconds)).toBe(true);
+      expect(seconds).toBeGreaterThan(0);
+      expect(seconds).toBeLessThanOrEqual(60);
     } finally {
       await server.stop();
     }
